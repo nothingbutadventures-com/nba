@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
+import { giftFetch } from "@/lib/giftCards";
 import { PayPalScriptProvider, PayPalButtons } from "@paypal/react-paypal-js";
 import Link from "next/link";
 import { CheckCircle, ShieldCheck, ArrowLeft, Coins, HourglassHigh, XCircle, Warning } from "@phosphor-icons/react";
@@ -27,6 +28,7 @@ interface Booking {
     payment: {
         method: string;
         status: string;
+        transactions?: Array<{ amount: number; gateway?: string; status: string }>;
     };
     installmentPlan?: {
         isActive: boolean;
@@ -71,6 +73,24 @@ export default function PaymentPage() {
 
     const isInstallment = paymentOptionParam === "installments";
 
+    // Gift card state (one-time payments only)
+    const [giftApplied, setGiftApplied] = useState(0);
+    const [giftOpen, setGiftOpen] = useState(false);
+    const [giftCode, setGiftCode] = useState("");
+    const [giftBusy, setGiftBusy] = useState(false);
+    const [giftError, setGiftError] = useState<string | null>(null);
+    const [giftNote, setGiftNote] = useState<string | null>(null);
+
+    useEffect(() => {
+        try {
+            const saved = sessionStorage.getItem("giftCardCode");
+            if (saved) {
+                setGiftCode(saved);
+                setGiftOpen(true);
+            }
+        } catch {}
+    }, []);
+
     useEffect(() => {
         if (bookingId) {
             fetchBookingDetails();
@@ -109,6 +129,11 @@ export default function PaymentPage() {
             }
 
             setBooking(data.data.booking);
+            const priorGift = (data.data.booking.payment?.transactions || []).reduce(
+                (sum: number, t: any) => (t.gateway === "gift_card" && t.status === "completed" ? sum + t.amount : sum),
+                0
+            );
+            if (priorGift > 0) setGiftApplied(priorGift);
 
             if (data.data.booking.payment.status === 'paid' || data.data.booking.payment.status === 'partially_paid') {
                 setPaymentSuccess(true);
@@ -191,6 +216,32 @@ export default function PaymentPage() {
             setError("Payment was captured by PayPal, but we had an issue updating your booking. Please contact support.");
         } finally {
             setIsProcessing(false);
+        }
+    };
+
+    const handleApplyGiftCard = async (payNow: number) => {
+        if (!giftCode.trim() || !booking) return;
+        setGiftBusy(true);
+        setGiftError(null);
+        setGiftNote(null);
+        try {
+            const res = await giftFetch(`/gift-cards/apply`, {
+                method: "POST",
+                body: { code: giftCode.trim(), bookingId: booking._id, amount: Math.max(0, payNow) },
+            });
+            const d = res.data;
+            setGiftApplied((prev) => prev + (d.applied || 0));
+            setGiftCode("");
+            try { sessionStorage.removeItem("giftCardCode"); } catch {}
+            setGiftNote(`${formatPrice(d.applied)} applied. ${formatPrice(d.card?.balance ?? 0)} left on your gift card.`);
+            if (d.fullyCovered) {
+                setPaymentSuccess(true);
+                setTimeout(() => router.push("/dashboard"), 3000);
+            }
+        } catch (err: any) {
+            setGiftError(err.message || "Could not apply this gift card.");
+        } finally {
+            setGiftBusy(false);
         }
     };
 
@@ -280,6 +331,7 @@ export default function PaymentPage() {
 
     const payNowAmount = Number(payNowAmountParam) || booking.price.totalPrice;
     const isDeposit = paymentOptionParam === 'deposit';
+    const dueNow = isInstallment ? payNowAmount : Math.max(0, Math.round((payNowAmount - giftApplied) * 100) / 100);
 
     // ─── Determine which payment UI to render ──────────────────────────────────
     const renderPaymentSection = () => {
@@ -456,8 +508,47 @@ export default function PaymentPage() {
         // ─── Normal one-time payment (full or deposit) ─────────────────────────
         return (
             <div className="mt-4">
+                {/* Gift card */}
+                <div className="mb-6 rounded-xl border border-gray-200 bg-gray-50/60">
+                    <button
+                        type="button"
+                        onClick={() => setGiftOpen((o) => !o)}
+                        aria-expanded={giftOpen}
+                        className="w-full flex items-center justify-between px-4 py-3 text-sm font-semibold text-gray-900"
+                    >
+                        <span>Have a gift card?</span>
+                        <span className="text-gray-500 text-xs">{giftOpen ? "Hide" : "Apply code"}</span>
+                    </button>
+                    {giftOpen && (
+                        <div className="px-4 pb-4">
+                            <div className="flex gap-2">
+                                <input
+                                    type="text"
+                                    value={giftCode}
+                                    onChange={(e) => setGiftCode(e.target.value.toUpperCase())}
+                                    placeholder="NBA-XXXX-XXXX-XXXX"
+                                    aria-label="Gift card code"
+                                    className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono tracking-wider focus:outline-none focus:ring-2 focus:ring-purple-500/30"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => handleApplyGiftCard(dueNow)}
+                                    disabled={giftBusy || !giftCode.trim() || dueNow <= 0}
+                                    className="px-4 py-2 bg-gray-900 text-white rounded-lg text-sm font-semibold disabled:opacity-50"
+                                >
+                                    {giftBusy ? "Applying..." : "Apply"}
+                                </button>
+                            </div>
+                            {giftError && <p className="mt-2 text-xs text-red-600" role="alert">{giftError}</p>}
+                            {giftNote && <p className="mt-2 text-xs text-green-700">{giftNote}</p>}
+                        </div>
+                    )}
+                </div>
+
                 <PayPalScriptProvider options={{ clientId: PAYPAL_CLIENT_ID, currency: "USD", intent: "capture" }}>
                     <PayPalButtons
+                        forceReRender={[dueNow]}
+                        disabled={dueNow <= 0}
                         style={{
                             layout: "vertical",
                             shape: "rect",
@@ -471,7 +562,7 @@ export default function PaymentPage() {
                                         description: `${booking.tour.name} Booking`,
                                         amount: {
                                             currency_code: "USD",
-                                            value: payNowAmount.toString(),
+                                            value: dueNow.toFixed(2),
                                         },
                                     },
                                 ],
@@ -583,9 +674,16 @@ export default function PaymentPage() {
                                         </>
                                     )}
 
+                                    {!isInstallment && giftApplied > 0 && (
+                                        <div className="flex justify-between text-green-700">
+                                            <span>Gift card</span>
+                                            <span>&minus;{formatPrice(giftApplied)}</span>
+                                        </div>
+                                    )}
+
                                     <div className="flex justify-between items-center pt-4 mt-2 border-t border-gray-100">
                                         <span className="text-base font-bold text-gray-900">Amount Due Today</span>
-                                        <span className="text-2xl font-bold text-purple-600">{formatPrice(payNowAmount)}</span>
+                                        <span className="text-2xl font-bold text-purple-600">{formatPrice(dueNow)}</span>
                                     </div>
                                 </div>
                             </div>

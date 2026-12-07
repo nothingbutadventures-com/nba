@@ -15,6 +15,7 @@ interface User {
   avatar?: string;
   photo?: string;
   walletBalance?: number;
+  adminRole?: string | null;
 }
 
 export default function Header() {
@@ -192,6 +193,7 @@ export default function Header() {
   if (
     pathname?.startsWith("/auth") ||
     pathname?.startsWith("/admin") ||
+    pathname?.startsWith("/f/") ||
     pathname?.startsWith("/affiliate/admin") ||
     pathname?.startsWith("/leader/admin")
   ) {
@@ -392,7 +394,7 @@ export default function Header() {
 
                       {/* User Dropdown */}
                       {isUserMenuOpen && (
-                        <div className="absolute right-0 top-full mt-3 w-64 bg-white rounded-2xl shadow-xl border border-gray-100 py-3 z-50 font-sans">
+                        <div className="absolute right-0 top-full mt-3 w-64 max-h-[80vh] overflow-y-auto bg-white rounded-2xl shadow-xl border border-gray-100 py-3 z-50 font-sans">
                           <div className="px-5 py-3 border-b border-gray-100 mb-2">
                             <p className="text-sm font-bold text-[#3F3F42]">
                               {user.name}
@@ -453,6 +455,14 @@ export default function Header() {
                             onClick={() => setIsUserMenuOpen(false)}
                           >
                             My Wishlist
+                          </Link>
+
+                          <Link
+                            href="/gift-cards/my"
+                            className="flex items-center px-5 py-2.5 text-sm text-[#3F3F42] hover:bg-gray-50 transition-colors"
+                            onClick={() => setIsUserMenuOpen(false)}
+                          >
+                            My Gift Cards
                           </Link>
 
                           <Link
@@ -525,6 +535,16 @@ export default function Header() {
                                 Admin Panel
                               </Link>
                             </>
+                          )}
+
+                          {user.role !== "admin" && user.adminRole && (
+                            <Link
+                              href="/admin"
+                              className="flex items-center px-5 py-2.5 text-sm text-[#3F3F42] hover:bg-gray-50 transition-colors"
+                              onClick={() => setIsUserMenuOpen(false)}
+                            >
+                              Admin Panel
+                            </Link>
                           )}
 
                           <div className="border-t border-gray-100 mt-2 pt-2">
@@ -851,6 +871,20 @@ export default function Header() {
               <span>Manage bookings</span>
             </Link>
           </div>
+
+          {user && (
+            <div className="w-full border-b" style={{ borderColor: "rgba(0, 0, 0, 0.04)" }}>
+              <button
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  handleLogout();
+                }}
+                className="flex items-center gap-3 h-[34px] px-4 text-[14px] font-medium text-red-600 hover:bg-red-50 transition-colors w-full tracking-normal"
+              >
+                <span>Sign Out</span>
+              </button>
+            </div>
+          )}
 
           {/* 7. Contact Us (Phone Icon, height: 34px) */}
           <div

@@ -3,6 +3,7 @@ const { promisify } = require('util');
 const User = require('../models/User');
 const catchAsync = require('../utils/catchAsync');
 const AppError = require('../utils/AppError');
+const rbac = require('../services/rbac');
 
 const signToken = (id) => {
   return jwt.sign({ id }, process.env.JWT_SECRET, {
@@ -71,6 +72,21 @@ const protect = catchAsync(async (req, res, next) => {
     );
   }
 
+  // 5) Resolve admin-panel access (custom roles). A user holding a custom role is *restricted*:
+  //    their legacy `role` is downgraded in memory (never persisted) so that old `role === 'admin'`
+  //    checks deny by default; requirePermission()/staffElevate() lift it only for permitted modules.
+  if (currentUser.adminRole) {
+    const staffRole = await rbac.getRole(currentUser.adminRole);
+    req.access = rbac.buildAccess(currentUser, staffRole);
+    if (currentUser.role === 'admin') {
+      currentUser.$locals.originalRole = 'admin';
+      currentUser.role = 'user';
+      currentUser.unmarkModified('role');
+    }
+  } else {
+    req.access = rbac.buildAccess(currentUser, null);
+  }
+
   // Grant access to protected route
   req.user = currentUser;
   next();
@@ -87,7 +103,52 @@ const restrictTo = (...roles) => {
   };
 };
 
+const READ_METHODS = ['GET', 'HEAD', 'OPTIONS'];
+
+// In-memory only: lets legacy controllers (which test req.user.role === 'admin') treat a permitted
+// staff member as admin for this request. role is un-marked so it can never be written back.
+const elevate = (req) => {
+  if (req.user.role !== 'admin') {
+    req.user.role = 'admin';
+    req.user.unmarkModified('role');
+  }
+};
+
+/**
+ * Gate a route by admin-panel permission. `modules` is a key or an array (any-of).
+ * Action defaults to the HTTP method: GET/HEAD → "view", anything else → "manage".
+ */
+const requirePermission = (modules, opts = {}) => (req, res, next) => {
+  if (!req.access) return next(new AppError('You are not logged in! Please log in to get access.', 401));
+  const action = opts.action || (READ_METHODS.includes(req.method) ? 'view' : 'manage');
+  if (!req.access.hasAny(modules, action)) {
+    return next(new AppError('You do not have permission to perform this action', 403));
+  }
+  elevate(req);
+  next();
+};
+
+/** Like requirePermission but never rejects: staff with permission get admin powers, everyone else is untouched. */
+const staffElevate = (modules, opts = {}) => (req, res, next) => {
+  if (req.access && req.access.staff) {
+    const action = opts.action || (READ_METHODS.includes(req.method) ? 'view' : 'manage');
+    if (req.access.hasAny(modules, action)) elevate(req);
+  }
+  next();
+};
+
+/** Only unrestricted admins (no custom role) — used for role/permission management. */
+const superAdminOnly = (req, res, next) => {
+  if (!req.access || !req.access.isSuper) {
+    return next(new AppError('Only a super admin can do this', 403));
+  }
+  next();
+};
+
 module.exports = {
+  requirePermission,
+  staffElevate,
+  superAdminOnly,
   signToken,
   createSendToken,
   protect,

@@ -1,5 +1,12 @@
-const API_BASE_URL = "http://localhost:3001/api/v1";
-// const API_BASE_URL = "https://api-gi52ugpsnq-uc.a.run.app/api/v1";
+// Production builds (npm run deploy) use the deployed API; `next dev` uses the local backend.
+// Override either with NEXT_PUBLIC_API_URL in frontend/.env.
+
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL ||
+  (process.env.NODE_ENV === "production"
+    ? "https://api-gi52ugpsnq-uc.a.run.app/api/v1"
+    : "http://localhost:3001/api/v1");
+// const API_BASE_URL = "http://localhost:3001/api/v1"
 
 export const api = {
   baseURL: API_BASE_URL,
@@ -164,6 +171,40 @@ export const api = {
       getAll: "/discounts",
       getActive: "/discounts/active",
       getById: (id: string) => `/discounts/${id}`,
+    },
+    giftCards: {
+      config: "/gift-cards/config",
+      checkout: "/gift-cards/checkout",
+      capture: (id: string) => `/gift-cards/${id}/capture`,
+      check: (code: string) => `/gift-cards/check/${encodeURIComponent(code)}`,
+      mine: "/gift-cards/mine",
+      apply: "/gift-cards/apply",
+      resend: (id: string) => `/gift-cards/${id}/resend`,
+      admin: {
+        list: "/gift-cards/admin/all",
+        stats: "/gift-cards/admin/stats",
+        export: "/gift-cards/admin/export",
+        issue: "/gift-cards/admin/issue",
+        get: (id: string) => `/gift-cards/admin/${id}`,
+        update: (id: string) => `/gift-cards/admin/${id}`,
+        resend: (id: string) => `/gift-cards/admin/${id}/resend`,
+        adjust: (id: string) => `/gift-cards/admin/${id}/adjust`,
+        extend: (id: string) => `/gift-cards/admin/${id}/extend`,
+        cancel: (id: string) => `/gift-cards/admin/${id}/cancel`,
+      },
+    },
+    roles: {
+      myAccess: "/roles/my-access",
+      catalog: "/roles/catalog",
+      list: "/roles",
+      assign: "/roles/assign",
+      assignableUsers: "/roles/assignable-users",
+      byId: (id: string) => `/roles/${id}`,
+      duplicate: (id: string) => `/roles/${id}/duplicate`,
+      members: (id: string) => `/roles/${id}/members`,
+    },
+    crm: {
+      publicCapture: "/crm/public/capture",
     },
     affiliates: {
       apply: "/affiliates/apply",

@@ -6,7 +6,7 @@ const {
   updatePlantingLocation,
   deletePlantingLocation,
 } = require("../controllers/plantingLocationController");
-const { protect, restrictTo } = require("../middleware/auth");
+const { protect, restrictTo, requirePermission, staffElevate } = require("../middleware/auth");
 
 const router = express.Router();
 
@@ -16,7 +16,7 @@ router.get("/:id", getPlantingLocation);
 
 // Protected routes (admin only)
 router.use(protect);
-router.use(restrictTo("admin"));
+router.use(requirePermission("planting_locations"));
 
 router.post("/", createPlantingLocation);
 router.patch("/:id", updatePlantingLocation);

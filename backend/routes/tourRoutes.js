@@ -15,7 +15,7 @@ const {
   assignDepartureLeader,
   getAdventureLeaders,
 } = require('../controllers/tourController');
-const { protect, restrictTo } = require('../middleware/auth');
+const { protect, restrictTo, requirePermission, staffElevate } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -53,7 +53,7 @@ router.get('/:tourId/availability/:date', checkTourAvailability);
 
 // Admin only routes
 router.use(protect);
-router.use(restrictTo('admin'));
+router.use(requirePermission('tours'));
 router.post('/', createTour);
 router.patch('/:id', updateTour);
 router.patch('/:tourId/departures/:departureId/leader', assignDepartureLeader);

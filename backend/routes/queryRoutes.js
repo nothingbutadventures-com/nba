@@ -1,6 +1,6 @@
 const express = require('express');
 const queryController = require('../controllers/queryController');
-const { protect, restrictTo } = require('../middleware/auth');
+const { protect, restrictTo, requirePermission } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -12,6 +12,7 @@ router.post('/', queryController.createQuery);
 // router.use(restrictTo('admin', 'lead-guide'));
 
 // Admin only routes
+router.use(protect, requirePermission('queries'));
 router
     .route('/')
     .get(queryController.getAllQueries);

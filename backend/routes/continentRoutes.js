@@ -1,6 +1,6 @@
 const express = require('express');
 const continentController = require('../controllers/continentController');
-const { protect, restrictTo } = require('../middleware/auth');
+const { protect, restrictTo, requirePermission } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -13,6 +13,7 @@ router.get('/:id', continentController.getContinent);
 // router.use(restrictTo('admin', 'lead-guide'));
 
 // Admin only routes
+router.use(protect, requirePermission('destinations'));
 router
     .route('/')
     .post(continentController.createContinent);

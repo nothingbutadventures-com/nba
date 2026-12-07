@@ -1,6 +1,6 @@
 const express = require('express');
 const interestController = require('../controllers/interestController');
-const { protect, restrictTo } = require('../middleware/auth');
+const { protect, restrictTo, requirePermission, staffElevate } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -11,7 +11,7 @@ router.get('/:id', interestController.getInterest);
 
 // Protected routes (Admin only)
 router.use(protect);
-router.use(restrictTo('admin'));
+router.use(requirePermission('interests'));
 
 router
     .route('/')

@@ -2,9 +2,26 @@ const Query = require('../models/Query');
 const catchAsync = require('../utils/catchAsync');
 const AppError = require('../utils/AppError');
 const APIFeatures = require('../utils/apiFeatures');
+const { captureLeadSafe } = require('../services/crm/leadService');
 
 const createQuery = catchAsync(async (req, res, next) => {
     const newQuery = await Query.create(req.body);
+
+    // Feed the marketing CRM (never blocks or fails the enquiry)
+    captureLeadSafe(
+        {
+            name: newQuery.fullName,
+            email: newQuery.email,
+            phone: newQuery.phoneNumber,
+            destinationInterest: newQuery.preferredDestination,
+            travelDates: newQuery.travelDates,
+            travelers: parseInt(newQuery.numberOfTravelers, 10) || undefined,
+            notes: newQuery.dreamTripDetails,
+            source: 'query',
+            tags: ['trip-enquiry'],
+        },
+        { activitySubject: 'Submitted a custom trip enquiry' }
+    );
 
     res.status(201).json({
         status: 'success',

@@ -123,6 +123,8 @@ const bookingSchema = new mongoose.Schema(
           "paypal",
           "bank_transfer",
           "stripe",
+          "gift_card",
+          "lifetime_deposit",
         ],
         required: true,
       },

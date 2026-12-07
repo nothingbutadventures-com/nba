@@ -1,6 +1,6 @@
 const express = require("express");
 const discountController = require("../controllers/discountController");
-const { protect, restrictTo } = require("../middleware/auth");
+const { protect, restrictTo, requirePermission } = require("../middleware/auth");
 
 const router = express.Router();
 
@@ -11,6 +11,7 @@ router.get("/slug/:slug", discountController.getDiscountBySlug);
 router.get("/:id", discountController.getDiscount);
 
 // Admin only routes
+router.use(protect, requirePermission("discounts"));
 router
     .route("/")
     .post(discountController.createDiscount);

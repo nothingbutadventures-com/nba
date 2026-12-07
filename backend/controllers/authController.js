@@ -86,6 +86,21 @@ const register = catchAsync(async (req, res, next) => {
       verificationUrl,
     });
 
+    // CRM: new sign-ups become leads (fire-and-forget)
+    if (userRole === "user") {
+      require("../services/crm/leadService").captureLeadSafe(
+        {
+          name: newUser.name,
+          email: newUser.email,
+          phone: newUser.phone,
+          user: newUser._id,
+          source: referredByAffiliateId ? "affiliate" : "user_signup",
+          tags: ["registered-user"],
+        },
+        { activitySubject: "Created an account" }
+      );
+    }
+
     res.status(201).json({
       status: "success",
       message: "Registration successful. Please verify your email.",

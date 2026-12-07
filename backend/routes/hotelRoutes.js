@@ -6,7 +6,7 @@ const {
   updateHotel,
   deleteHotel,
 } = require("../controllers/hotelController");
-const { protect, restrictTo } = require("../middleware/auth");
+const { protect, restrictTo, requirePermission, staffElevate } = require("../middleware/auth");
 
 const router = express.Router();
 
@@ -16,7 +16,7 @@ router.get("/:id", getHotel);
 
 // Protected routes (Admin only for CRUD)
 router.use(protect);
-router.use(restrictTo("admin"));
+router.use(requirePermission("hotels"));
 
 router.post("/", createHotel);
 router.patch("/:id", updateHotel);

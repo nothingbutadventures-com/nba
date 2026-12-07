@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { protect, restrictTo } = require("../middleware/auth");
+const { protect, restrictTo, requirePermission } = require("../middleware/auth");
 const {
   applyForAffiliate,
   getMyAffiliateProfile,
@@ -28,13 +28,13 @@ router.get("/me/referrals", protect, getMyReferrals);
 router.get("/me/payouts", protect, getMyPayouts);
 
 // ─── Admin Only ────────────────────────────────────────────────────────────────
-router.get("/stats", protect, restrictTo("admin"), getAffiliateStats);
-router.get("/", protect, restrictTo("admin"), getAllAffiliates);
-router.get("/:id", protect, restrictTo("admin"), getAffiliateById);
-router.patch("/:id/approve", protect, restrictTo("admin"), approveAffiliate);
-router.patch("/:id/reject", protect, restrictTo("admin"), rejectAffiliate);
-router.patch("/:id/suspend", protect, restrictTo("admin"), suspendAffiliate);
-router.patch("/:id/commission", protect, restrictTo("admin"), updateCommissionRate);
-router.post("/:id/payout", protect, restrictTo("admin"), processAffiliatePayout);
+router.get("/stats", protect, requirePermission("affiliates"), getAffiliateStats);
+router.get("/", protect, requirePermission("affiliates"), getAllAffiliates);
+router.get("/:id", protect, requirePermission("affiliates"), getAffiliateById);
+router.patch("/:id/approve", protect, requirePermission("affiliates"), approveAffiliate);
+router.patch("/:id/reject", protect, requirePermission("affiliates"), rejectAffiliate);
+router.patch("/:id/suspend", protect, requirePermission("affiliates"), suspendAffiliate);
+router.patch("/:id/commission", protect, requirePermission("affiliates"), updateCommissionRate);
+router.post("/:id/payout", protect, requirePermission("affiliates"), processAffiliatePayout);
 
 module.exports = router;

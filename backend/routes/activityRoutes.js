@@ -6,7 +6,7 @@ const {
   updateActivity,
   deleteActivity,
 } = require("../controllers/activityController");
-const { protect, restrictTo } = require("../middleware/auth");
+const { protect, restrictTo, requirePermission, staffElevate } = require("../middleware/auth");
 
 const router = express.Router();
 
@@ -16,7 +16,7 @@ router.get("/:id", getActivity);
 
 // Protected routes (Admin only for CRUD)
 router.use(protect);
-router.use(restrictTo("admin"));
+router.use(requirePermission("activities"));
 
 router.post("/", createActivity);
 router.patch("/:id", updateActivity);

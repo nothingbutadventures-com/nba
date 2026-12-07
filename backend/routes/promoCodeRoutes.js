@@ -1,6 +1,6 @@
 const express = require("express");
 const promoCodeController = require("../controllers/promoCodeController");
-const { protect, restrictTo } = require("../middleware/auth");
+const { protect, restrictTo, requirePermission } = require("../middleware/auth");
 
 const router = express.Router();
 
@@ -11,6 +11,7 @@ router.post("/apply", protect, promoCodeController.applyPromoCode);
 router.get("/check/:tourId", protect, promoCodeController.checkPromoStatus);
 
 // Admin routes
+router.use(protect, requirePermission("promo_codes"));
 router
     .route("/")
     .get(promoCodeController.getAllPromoCodes)

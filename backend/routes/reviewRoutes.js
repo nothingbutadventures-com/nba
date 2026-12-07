@@ -12,7 +12,7 @@ const {
   addReviewResponse,
   getReviewStats,
 } = require('../controllers/reviewController');
-const { protect, restrictTo } = require('../middleware/auth');
+const { protect, restrictTo, requirePermission, staffElevate } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -23,6 +23,7 @@ router.get('/:id', getReview);
 
 // Protected routes
 router.use(protect);
+router.use(staffElevate('reviews'));
 
 // User routes
 router.post('/', createReview);
@@ -32,7 +33,7 @@ router.patch('/:id/helpful', voteHelpful);
 router.patch('/:id/report', reportReview);
 
 // Admin only routes
-router.use(restrictTo('admin'));
+router.use(requirePermission('reviews'));
 router.get('/stats/overview', getReviewStats);
 router.patch('/:id/moderate', moderateReview);
 router.patch('/:id/respond', addReviewResponse);

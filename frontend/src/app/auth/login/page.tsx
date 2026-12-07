@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { landingPathFor } from "@/lib/postLogin";
 import { api } from "@/lib/api";
 
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
@@ -20,19 +21,24 @@ export default function LoginPage() {
   const [isResending, setIsResending] = useState(false);
   const [resendStatus, setResendStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
   
-  const getCallbackUrl = () => {
+  // explicit ?callbackUrl wins; otherwise staff → /admin, customers → /dashboard
+  const getCallbackUrl = (user?: { role?: string; adminRole?: unknown } | null) => {
     if (typeof window !== "undefined") {
       const urlParams = new URLSearchParams(window.location.search);
-      return urlParams.get("callbackUrl") || "/dashboard";
+      const explicit = urlParams.get("callbackUrl");
+      if (explicit) return explicit;
     }
-    return "/dashboard";
+    return landingPathFor(user);
   };
 
   useEffect(() => {
     const token = localStorage.getItem("token");
-    if (token) {
-      router.push(getCallbackUrl());
-    }
+    if (!token) return;
+    fetch(`${api.baseURL}${api.endpoints.auth.me}`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => router.push(getCallbackUrl(d?.data?.user)))
+      .catch(() => router.push(getCallbackUrl()));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -64,7 +70,7 @@ export default function LoginPage() {
       }
 
       localStorage.setItem("token", data.token);
-      router.push(getCallbackUrl());
+      router.push(getCallbackUrl(data.data?.user));
     } catch (err: any) {
       setError(err.message);
     } finally {

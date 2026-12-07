@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
-import { Search, ShieldCheck, UserCheck, UserX, RefreshCw } from "lucide-react";
+import { Search, ShieldCheck, UserCheck, UserX, RefreshCw, UserPlus, X } from "lucide-react";
 
 type UserRole = "user" | "admin" | "partner" | "copywriter";
 
@@ -50,6 +50,33 @@ export default function UsersPage() {
     const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
+    const [showCreate, setShowCreate] = useState(false);
+    const [creating, setCreating] = useState(false);
+    const [createError, setCreateError] = useState("");
+    const [form, setForm] = useState({ name: "", email: "", phone: "", password: "", role: "user" as UserRole });
+
+    const handleCreate = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setCreating(true);
+        setCreateError("");
+        try {
+            const res = await fetch(`${api.baseURL}${api.endpoints.users.getAllAdmin}`, {
+                method: "POST",
+                headers: authHeaders(),
+                body: JSON.stringify(form),
+            });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(json.message || "Could not create the user.");
+            setShowCreate(false);
+            setForm({ name: "", email: "", phone: "", password: "", role: "user" });
+            setNotice(`User ${json.data?.user?.email || ""} created.`);
+            await loadData(true);
+        } catch (err) {
+            setCreateError(err instanceof Error ? err.message : "Could not create the user.");
+        } finally {
+            setCreating(false);
+        }
+    };
 
     useEffect(() => {
         void loadData();
@@ -294,6 +321,17 @@ export default function UsersPage() {
                             Manage roles, status, and verification for all platform users
                         </p>
                     </div>
+                    <div className="flex items-center gap-2">
+                    <button
+                        onClick={() => {
+                            setCreateError("");
+                            setShowCreate(true);
+                        }}
+                        className="bg-zinc-900 hover:bg-zinc-800 text-white font-semibold py-1.5 px-3 rounded-md transition inline-flex items-center gap-1.5 text-xs shadow-sm cursor-pointer"
+                    >
+                        <UserPlus className="w-3.5 h-3.5" />
+                        Create user
+                    </button>
                     <button
                         onClick={() => void loadData(true)}
                         disabled={refreshing}
@@ -302,8 +340,74 @@ export default function UsersPage() {
                         <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
                         Refresh
                     </button>
+                    </div>
                 </div>
             </div>
+
+            {showCreate && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setShowCreate(false)}>
+                    <form
+                        onSubmit={handleCreate}
+                        onClick={(e) => e.stopPropagation()}
+                        className="bg-white rounded-lg border border-gray-200 shadow-xl w-full max-w-md p-6"
+                    >
+                        <div className="flex items-center justify-between mb-4">
+                            <h2 className="text-base font-bold text-zinc-800">Create user</h2>
+                            <button type="button" onClick={() => setShowCreate(false)} className="text-gray-400 hover:text-zinc-700 cursor-pointer">
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+                        {createError && (
+                            <div className="mb-3 rounded-md border border-red-200 bg-red-50 text-red-700 text-xs px-3 py-2">{createError}</div>
+                        )}
+                        <div className="space-y-3">
+                            {[
+                                { k: "name", label: "Full name", type: "text", req: true },
+                                { k: "email", label: "Email", type: "email", req: true },
+                                { k: "phone", label: "Phone (optional)", type: "tel", req: false },
+                                { k: "password", label: "Temporary password (min 8 characters)", type: "text", req: true },
+                            ].map((f) => (
+                                <label key={f.k} className="block">
+                                    <span className="text-xs font-medium text-zinc-600">{f.label}</span>
+                                    <input
+                                        type={f.type}
+                                        required={f.req}
+                                        minLength={f.k === "password" ? 8 : undefined}
+                                        value={(form as Record<string, string>)[f.k]}
+                                        onChange={(e) => setForm((p) => ({ ...p, [f.k]: e.target.value }))}
+                                        className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-zinc-500/20 focus:border-zinc-500"
+                                    />
+                                </label>
+                            ))}
+                            <label className="block">
+                                <span className="text-xs font-medium text-zinc-600">Account type</span>
+                                <select
+                                    value={form.role}
+                                    onChange={(e) => setForm((p) => ({ ...p, role: e.target.value as UserRole }))}
+                                    className="mt-1 w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-sm"
+                                >
+                                    {roleOptions.map((r) => (
+                                        <option key={r.value} value={r.value}>
+                                            {r.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
+                            <p className="text-xs text-gray-500">
+                                The account is created verified, so they can sign in right away. To give admin-panel access, assign a role in Roles &amp; Access.
+                            </p>
+                        </div>
+                        <div className="flex justify-end gap-2 mt-5">
+                            <button type="button" onClick={() => setShowCreate(false)} className="px-3 py-1.5 text-xs font-semibold border border-gray-300 rounded-md hover:bg-gray-50 cursor-pointer">
+                                Cancel
+                            </button>
+                            <button type="submit" disabled={creating} className="px-3 py-1.5 text-xs font-semibold bg-zinc-900 text-white rounded-md hover:bg-zinc-800 disabled:opacity-60 cursor-pointer">
+                                {creating ? "Creating…" : "Create user"}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            )}
 
             <div className="p-8">
                 {(error || notice) && (

@@ -39,6 +39,10 @@ const lifetimeDepositRoutes = require("./routes/lifetimeDepositRoutes");
 const jobRoutes = require("./routes/jobRoutes");
 const affiliateRoutes = require("./routes/affiliateRoutes");
 const tourExecutionRoutes = require("./routes/tourExecutionRoutes");
+const crmRoutes = require("./routes/crmRoutes");
+const crmPublicRoutes = require("./routes/crmPublicRoutes");
+const giftCardRoutes = require("./routes/giftCardRoutes");
+const roleRoutes = require("./routes/roleRoutes");
 
 
 // Load environment variables
@@ -63,6 +67,9 @@ const limiter = rateLimit({
   message: "Too many requests from this IP, please try again in an hour!",
   standardHeaders: true,
   legacyHeaders: false,
+  // The authenticated CRM console (and email tracking pixels) make many calls; they are
+  // admin-gated / signed and the public capture endpoint has its own stricter limiter.
+  skip: (req) => req.path.startsWith("/v1/crm"),
 });
 app.use("/api", limiter);
 
@@ -91,6 +98,13 @@ app.use(cookieParser());
 
 // Data sanitization against NoSQL query injection
 app.use(mongoSanitize());
+
+// CRM: mounted before xss-clean because marketing emails are HTML that xss-clean would
+// entity-encode. Public routes (lead capture, email tracking, unsubscribe) must be mounted
+// BEFORE the admin router; the public capture handler sanitises its own input. Every route in
+// the admin router is behind protect + restrictTo("admin").
+app.use("/api/v1/crm/public", crmPublicRoutes);
+app.use("/api/v1/crm", crmRoutes);
 
 // Data sanitization against XSS
 app.use(xss());
@@ -148,6 +162,8 @@ app.use("/api/v1/lifetime-deposits", lifetimeDepositRoutes);
 app.use("/api/v1/jobs", jobRoutes);
 app.use("/api/v1/affiliates", affiliateRoutes);
 app.use("/api/v1/tour-execution", tourExecutionRoutes);
+app.use("/api/v1/gift-cards", giftCardRoutes);
+app.use("/api/v1/roles", roleRoutes);
 
 
 // Handle undefined routes
@@ -192,6 +208,37 @@ if (require.main === module) {
     // Then every 15 minutes
     setInterval(() => checkAbandonedCheckouts().catch(console.error), FIFTEEN_MINUTES);
     console.log("⏰ Abandoned checkout checker scheduled (every 15 minutes)");
+
+    // CRM: automation runner + scheduled campaigns (every minute), inactivity sweep (hourly)
+    const automationEngine = require("./services/crm/automationEngine");
+    const { processScheduledCampaigns } = require("./services/crm/campaignService");
+    const { deliverScheduledGiftCards, expireGiftCards } = require("./controllers/giftCardController");
+    const ONE_MINUTE = 60 * 1000;
+    const ONE_HOUR = 60 * ONE_MINUTE;
+    setInterval(() => {
+      automationEngine.tick().catch((e) => console.error("[CRM] tick:", e.message));
+      automationEngine.runSchedules().catch((e) => console.error("[CRM] schedules:", e.message));
+      processScheduledCampaigns().catch((e) => console.error("[CRM] campaigns:", e.message));
+      deliverScheduledGiftCards().catch((e) => console.error("[GiftCards] delivery:", e.message));
+    }, ONE_MINUTE);
+    setInterval(() => {
+      automationEngine.checkInactiveLeads().catch((e) => console.error("[CRM] inactivity:", e.message));
+      expireGiftCards().catch((e) => console.error("[GiftCards] expiry:", e.message));
+    }, ONE_HOUR);
+    setTimeout(() => automationEngine.checkInactiveLeads().catch(() => {}), 90000);
+    // warm CRM settings (scoring rules) and backfill search tokens for leads created before they existed
+    setTimeout(async () => {
+      try {
+        await require("./services/crm/settingsService").get(true);
+        const Lead = require("./models/Lead");
+        const stale = await Lead.find({ searchTokens: { $exists: false } }).select("+searchTokens").limit(2000);
+        for (const l of stale) await l.save({ validateBeforeSave: false });
+        if (stale.length) console.log(`🔎 Backfilled search index for ${stale.length} leads`);
+      } catch (e) {
+        console.error("[CRM] warm-up:", e.message);
+      }
+    }, 20000);
+    console.log("⏰ CRM automation engine, scheduled campaigns and gift card delivery scheduled (every minute)");
   });
 
   process.on("unhandledRejection", (err, promise) => {

@@ -9,6 +9,7 @@ export default function Footer() {
     // Don't show footer on admin and affiliate admin pages
     if (
       pathname?.startsWith("/admin") ||
+      pathname?.startsWith("/f/") ||
       pathname?.startsWith("/affiliate/admin") ||
       pathname?.startsWith("/leader/admin")
     ) {
@@ -115,6 +116,7 @@ export default function Footer() {
                                 <li><Link href="/why-nba" className="hover:text-white transition-colors">Why Choose Us</Link></li>
                                 <li><Link href="/#reviews" className="hover:text-white transition-colors">Reviews</Link></li>
                                 <li><Link href="/blogs" className="hover:text-white transition-colors">Travel Blog</Link></li>
+                                <li><Link href="/gift-cards" className="hover:text-white transition-colors">Gift Cards</Link></li>
                                 <li><Link href="/tree-planting" className="hover:text-white transition-colors">Sustainability</Link></li>
                                 <li><Link href="/careers" className="hover:text-white transition-colors">Careers</Link></li>
                             </ul>
@@ -197,6 +199,7 @@ export default function Footer() {
                                     <li><Link href="/why-nba" className="hover:text-white transition-colors">Why Choose Us</Link></li>
                                     <li><Link href="/#reviews" className="hover:text-white transition-colors">Reviews</Link></li>
                                     <li><Link href="/blogs" className="hover:text-white transition-colors">Travel Blog</Link></li>
+                                <li><Link href="/gift-cards" className="hover:text-white transition-colors">Gift Cards</Link></li>
                                     <li><Link href="/tree-planting" className="hover:text-white transition-colors">Sustainability</Link></li>
                                     <li><Link href="/careers" className="hover:text-white transition-colors">Careers</Link></li>
                                 </ul>

@@ -178,7 +178,7 @@ const toggleWishlist = catchAsync(async (req, res, next) => {
 
 // Admin only functions
 const getAllUsers = catchAsync(async (req, res, next) => {
-  const features = new APIFeatures(User.find(), req.query)
+  const features = new APIFeatures(User.find().populate({ path: 'adminRole', select: 'name color' }), req.query)
     .filter()
     .sort()
     .limitFields()
@@ -213,6 +213,12 @@ const getUser = catchAsync(async (req, res, next) => {
 });
 
 const updateUser = catchAsync(async (req, res, next) => {
+  // Custom admin roles are only changed through /roles/assign (super admin). Delegated staff (users:manage)
+  // must not be able to promote anyone to admin or hand out access.
+  delete req.body.adminRole;
+  if (!req.access?.isSuper && req.body.role === 'admin') {
+    return next(new AppError('Only a super admin can grant the admin role', 403));
+  }
   const user = await User.findByIdAndUpdate(req.params.id, req.body, {
     new: true,
     runValidators: true,
@@ -228,6 +234,36 @@ const updateUser = catchAsync(async (req, res, next) => {
       user,
     },
   });
+});
+
+// Admin: create an account directly (pre-verified, no sign-up email needed)
+const createUser = catchAsync(async (req, res, next) => {
+  const { name, email, password, phone, role = 'user' } = req.body;
+  if (!name || !email || !password) {
+    return next(new AppError('Name, email and password are required', 400));
+  }
+  if (String(password).length < 8) {
+    return next(new AppError('Password must be at least 8 characters', 400));
+  }
+  const allowed = ['user', 'partner', 'copywriter', 'affiliate', 'adventure_leader', 'guide', 'leader', 'admin'];
+  if (!allowed.includes(role)) return next(new AppError('Invalid role', 400));
+  if (role === 'admin' && !req.access?.isSuper) {
+    return next(new AppError('Only a super admin can create an admin', 403));
+  }
+  if (await User.findOne({ email: String(email).toLowerCase().trim() })) {
+    return next(new AppError('A user with this email already exists', 409));
+  }
+  const user = await User.create({
+    name,
+    email,
+    password,
+    passwordConfirm: password,
+    phone: phone || undefined,
+    role,
+    isEmailVerified: true,
+  });
+  user.password = undefined;
+  res.status(201).json({ status: 'success', data: { user } });
 });
 
 const deleteUser = catchAsync(async (req, res, next) => {
@@ -273,6 +309,7 @@ const getUserStats = catchAsync(async (req, res, next) => {
 });
 
 module.exports = {
+  createUser,
   updateMe,
   deleteMe,
   getMyBookings,

@@ -10,7 +10,7 @@ const {
   updateCountry,
   deleteCountry,
 } = require('../controllers/countryController');
-const { protect, restrictTo } = require('../middleware/auth');
+const { protect, restrictTo, requirePermission } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -26,6 +26,7 @@ router.get('/:id', getCountry);
 // router.use(protect);
 
 // Admin only routes
+router.use(protect, requirePermission('destinations'));
 // router.use(restrictTo('admin'));
 router.post('/', createCountry);
 router.patch('/:id', updateCountry);

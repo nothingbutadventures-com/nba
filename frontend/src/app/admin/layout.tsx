@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { api } from "@/lib/api";
 import AdminThemeProvider from "./AdminThemeProvider";
+import "@/lib/adminFetch";
+import { AdminAccessProvider, useAdminAccess, SUPER } from "@/lib/adminAccess";
 
 // Material UI Components
 import Box from "@mui/material/Box";
@@ -60,6 +62,12 @@ import LaunchRoundedIcon from "@mui/icons-material/LaunchRounded";
 import PersonRoundedIcon from "@mui/icons-material/PersonRounded";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import ChevronLeftRoundedIcon from "@mui/icons-material/ChevronLeftRounded";
+import CampaignRoundedIcon from "@mui/icons-material/CampaignRounded";
+import CardGiftcardRoundedIcon from "@mui/icons-material/CardGiftcardRounded";
+import AdminPanelSettingsRoundedIcon from "@mui/icons-material/AdminPanelSettingsRounded";
+import LockRoundedIcon from "@mui/icons-material/LockRounded";
+import VisibilityRoundedIcon from "@mui/icons-material/VisibilityRounded";
+import Alert from "@mui/material/Alert";
 
 const DRAWER_WIDTH = 250;
 const DRAWER_COLLAPSED_WIDTH = 68;
@@ -69,35 +77,43 @@ interface User {
   name: string;
   email: string;
   role: string;
+  adminRole?: string | null;
 }
 
 interface MenuItemType {
   name: string;
   href: string;
   icon: React.ReactNode;
+  /** permission modules (any-of) that make this item visible; omitted = always visible */
+  modules?: string[];
 }
 
+const CRM_MODULES = ["crm_leads", "crm_campaigns", "crm_workflows", "crm_reports", "crm_settings"];
+
 const menuItems: MenuItemType[] = [
-  { name: "Dashboard", href: "/admin", icon: <DashboardRoundedIcon fontSize="small" /> },
-  { name: "Tours", href: "/admin/tours-management", icon: <TourRoundedIcon fontSize="small" /> },
-  { name: "Destination", href: "/admin/location", icon: <PublicRoundedIcon fontSize="small" /> },
-  { name: "Hotels", href: "/admin/hotels", icon: <HotelRoundedIcon fontSize="small" /> },
-  { name: "Planting Locations", href: "/admin/planting-locations", icon: <ParkRoundedIcon fontSize="small" /> },
-  { name: "Travel Style", href: "/admin/travel-styles", icon: <LuggageRoundedIcon fontSize="small" /> },
-  { name: "Interests", href: "/admin/interests", icon: <FavoriteRoundedIcon fontSize="small" /> },
-  { name: "Physical Rating", href: "/admin/physical-ratings", icon: <FitnessCenterRoundedIcon fontSize="small" /> },
-  { name: "Trip Type", href: "/admin/trip-types", icon: <AltRouteRoundedIcon fontSize="small" /> },
-  { name: "Discounts", href: "/admin/discounts", icon: <PercentRoundedIcon fontSize="small" /> },
-  { name: "Promo Codes", href: "/admin/promo-codes", icon: <ConfirmationNumberRoundedIcon fontSize="small" /> },
-  { name: "Affiliates", href: "/admin/affiliates", icon: <HandshakeRoundedIcon fontSize="small" /> },
-  { name: "Users", href: "/admin/users", icon: <PeopleAltRoundedIcon fontSize="small" /> },
-  { name: "Bookings", href: "/admin/bookings", icon: <CalendarMonthRoundedIcon fontSize="small" /> },
-  { name: "Cancellations", href: "/admin/cancellations", icon: <EventBusyRoundedIcon fontSize="small" /> },
-  { name: "Reviews", href: "/admin/reviews", icon: <StarRateRoundedIcon fontSize="small" /> },
-  { name: "Queries", href: "/admin/queries", icon: <QuestionAnswerRoundedIcon fontSize="small" /> },
-  { name: "Activities", href: "/admin/activities", icon: <ExploreRoundedIcon fontSize="small" /> },
-  { name: "Careers", href: "/admin/careers", icon: <WorkRoundedIcon fontSize="small" /> },
-  { name: "Settings", href: "/admin/settings", icon: <SettingsRoundedIcon fontSize="small" /> },
+  { name: "Dashboard", href: "/admin", icon: <DashboardRoundedIcon fontSize="small" />, modules: ["dashboard"] },
+  { name: "CRM", href: "/admin/crm", icon: <CampaignRoundedIcon fontSize="small" />, modules: CRM_MODULES },
+  { name: "Tours", href: "/admin/tours-management", icon: <TourRoundedIcon fontSize="small" />, modules: ["tours"] },
+  { name: "Destination", href: "/admin/location", icon: <PublicRoundedIcon fontSize="small" />, modules: ["destinations"] },
+  { name: "Hotels", href: "/admin/hotels", icon: <HotelRoundedIcon fontSize="small" />, modules: ["hotels"] },
+  { name: "Planting Locations", href: "/admin/planting-locations", icon: <ParkRoundedIcon fontSize="small" />, modules: ["planting_locations"] },
+  { name: "Travel Style", href: "/admin/travel-styles", icon: <LuggageRoundedIcon fontSize="small" />, modules: ["travel_styles"] },
+  { name: "Interests", href: "/admin/interests", icon: <FavoriteRoundedIcon fontSize="small" />, modules: ["interests"] },
+  { name: "Physical Rating", href: "/admin/physical-ratings", icon: <FitnessCenterRoundedIcon fontSize="small" />, modules: ["physical_ratings"] },
+  { name: "Trip Type", href: "/admin/trip-types", icon: <AltRouteRoundedIcon fontSize="small" />, modules: ["trip_types"] },
+  { name: "Discounts", href: "/admin/discounts", icon: <PercentRoundedIcon fontSize="small" />, modules: ["discounts"] },
+  { name: "Promo Codes", href: "/admin/promo-codes", icon: <ConfirmationNumberRoundedIcon fontSize="small" />, modules: ["promo_codes"] },
+  { name: "Gift Cards", href: "/admin/gift-cards", icon: <CardGiftcardRoundedIcon fontSize="small" />, modules: ["gift_cards"] },
+  { name: "Affiliates", href: "/admin/affiliates", icon: <HandshakeRoundedIcon fontSize="small" />, modules: ["affiliates"] },
+  { name: "Users", href: "/admin/users", icon: <PeopleAltRoundedIcon fontSize="small" />, modules: ["users"] },
+  { name: "Roles & Access", href: "/admin/roles", icon: <AdminPanelSettingsRoundedIcon fontSize="small" />, modules: [SUPER] },
+  { name: "Bookings", href: "/admin/bookings", icon: <CalendarMonthRoundedIcon fontSize="small" />, modules: ["bookings"] },
+  { name: "Cancellations", href: "/admin/cancellations", icon: <EventBusyRoundedIcon fontSize="small" />, modules: ["cancellations"] },
+  { name: "Reviews", href: "/admin/reviews", icon: <StarRateRoundedIcon fontSize="small" />, modules: ["reviews"] },
+  { name: "Queries", href: "/admin/queries", icon: <QuestionAnswerRoundedIcon fontSize="small" />, modules: ["queries"] },
+  { name: "Activities", href: "/admin/activities", icon: <ExploreRoundedIcon fontSize="small" />, modules: ["activities"] },
+  { name: "Careers", href: "/admin/careers", icon: <WorkRoundedIcon fontSize="small" />, modules: ["careers"] },
+  { name: "Settings", href: "/admin/settings", icon: <SettingsRoundedIcon fontSize="small" />, modules: ["settings"] },
 ];
 
 function AdminLayoutSkeleton() {
@@ -159,6 +175,7 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
+  const { loading: accessLoading, access, can, canOpenPath, isReadOnlyPath, firstAllowedHref } = useAdminAccess();
 
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -191,7 +208,9 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
 
       const data = await response.json();
 
-      if (data.data?.user?.role !== "admin") {
+      const me = data.data?.user;
+      // admins, or anyone holding a custom admin role (the API re-checks every request regardless)
+      if (me?.role !== "admin" && !me?.adminRole) {
         router.push("/dashboard");
         return;
       }
@@ -203,6 +222,16 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
       setLoading(false);
     }
   };
+
+  // Staff without dashboard access landing on /admin → send them to the first page they can open
+  useEffect(() => {
+    if (loading || accessLoading || !access?.hasPanelAccess) return;
+    if (pathname === "/admin" && !canOpenPath("/admin")) {
+      const next = firstAllowedHref();
+      if (next && next !== "/admin") router.replace(next);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, accessLoading, access, pathname]);
 
   const handleLogout = () => {
     localStorage.removeItem("token");
@@ -217,6 +246,9 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
     }
     return pathname?.startsWith(href);
   };
+
+  // Sidebar only shows what this user may open
+  const visibleItems = menuItems.filter((item) => !item.modules || can(item.modules, "view"));
 
   const currentSection = menuItems.find((item) => isActiveRoute(item.href))?.name || "Dashboard";
 
@@ -248,8 +280,8 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
           const formattedSubPath = subPath
             .split("/")
             .filter(Boolean)
-            .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
-            .join(" ");
+            .map((p) => (/^[a-f0-9]{24}$/i.test(p) || p === "new" ? (p === "new" ? "New" : "Details") : p.charAt(0).toUpperCase() + p.slice(1).replace(/-/g, " ")))
+            .join(" / ");
           crumbs.push({ label: formattedSubPath || "Details" });
         }
       }
@@ -262,9 +294,14 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
 
   const currentDrawerWidth = sidebarCollapsed ? DRAWER_COLLAPSED_WIDTH : DRAWER_WIDTH;
 
-  if (loading) {
+  if (loading || accessLoading) {
     return <AdminLayoutSkeleton />;
   }
+
+  const hasAccess = !!access?.hasPanelAccess;
+  const allowedHere = hasAccess && canOpenPath(pathname || "/admin");
+  const readOnlyHere = hasAccess && isReadOnlyPath(pathname || "/admin");
+  const fallbackHref = firstAllowedHref();
 
   const drawerContent = (
     <Box
@@ -389,7 +426,7 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
         }}
       >
         <List disablePadding>
-          {menuItems.map((item) => {
+          {visibleItems.map((item) => {
             const active = isActiveRoute(item.href);
             const button = (
               <ListItem key={item.name} disablePadding sx={{ display: "block", mb: 0.25 }}>
@@ -694,6 +731,16 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
           {/* Right: Actions */}
           <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
             <Button
+              size="small"
+              variant="outlined"
+              color="error"
+              startIcon={<LogoutRoundedIcon fontSize="small" />}
+              onClick={() => setLogoutDialogOpen(true)}
+              sx={{ display: { xs: "none", sm: "inline-flex" } }}
+            >
+              Logout
+            </Button>
+            <Button
               component={Link}
               href="/"
               target="_blank"
@@ -820,7 +867,34 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
 
         {/* Content Area */}
         <Box component="main" sx={{ flexGrow: 1 }}>
-          {children}
+          {!hasAccess ? (
+            <NoAccess
+              title="No admin access"
+              message="Your account doesn't have any admin permissions right now. Ask a super admin to assign you a role."
+              href="/dashboard"
+              cta="Go to my dashboard"
+            />
+          ) : !allowedHere ? (
+            <NoAccess
+              title="You don't have access to this section"
+              message={`Your role${access?.role ? ` (${access.role.name})` : ""} doesn't include this page. Ask a super admin if you need it.`}
+              href={fallbackHref || "/dashboard"}
+              cta={fallbackHref ? "Go to a page you can open" : "Go to my dashboard"}
+            />
+          ) : (
+            <>
+              {readOnlyHere && (
+                <Alert
+                  severity="info"
+                  icon={<VisibilityRoundedIcon fontSize="small" />}
+                  sx={{ borderRadius: 0, borderBottom: "1px solid #e2e8f0", py: 0.25, fontSize: "0.8125rem" }}
+                >
+                  View-only access{access?.role ? ` (${access.role.name})` : ""} — you can look at this section but changes will be rejected.
+                </Alert>
+              )}
+              {children}
+            </>
+          )}
         </Box>
       </Box>
 
@@ -851,10 +925,33 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
   );
 }
 
+function NoAccess({ title, message, href, cta }: { title: string; message: string; href: string; cta: string }) {
+  return (
+    <Box sx={{ p: 3, display: "flex", justifyContent: "center" }}>
+      <Box sx={{ maxWidth: 440, textAlign: "center", bgcolor: "#fff", border: "1px solid #e2e8f0", borderRadius: "8px", p: 4, mt: 6 }}>
+        <Box sx={{ width: 44, height: 44, borderRadius: "50%", bgcolor: "#f1f5f9", color: "#64748b", display: "inline-flex", alignItems: "center", justifyContent: "center", mb: 1.5 }}>
+          <LockRoundedIcon />
+        </Box>
+        <Typography variant="h5" sx={{ fontWeight: 700, mb: 0.75 }}>
+          {title}
+        </Typography>
+        <Typography variant="body2" sx={{ color: "#64748b", mb: 2.5 }}>
+          {message}
+        </Typography>
+        <Button component={Link} href={href} variant="contained">
+          {cta}
+        </Button>
+      </Box>
+    </Box>
+  );
+}
+
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
     <AdminThemeProvider>
-      <AdminLayoutContent>{children}</AdminLayoutContent>
+      <AdminAccessProvider>
+        <AdminLayoutContent>{children}</AdminLayoutContent>
+      </AdminAccessProvider>
     </AdminThemeProvider>
   );
 }

@@ -1,6 +1,6 @@
 const express = require('express');
 const tripTypeController = require('../controllers/tripTypeController');
-const { protect, restrictTo } = require('../middleware/auth');
+const { protect, restrictTo, requirePermission } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -10,6 +10,7 @@ router.get('/slug/:slug', tripTypeController.getTripTypeBySlug);
 router.get('/:id', tripTypeController.getTripType);
 
 // Admin only routes
+router.use(protect, requirePermission('trip_types'));
 router
     .route('/')
     .post(tripTypeController.createTripType);

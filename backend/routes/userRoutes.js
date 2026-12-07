@@ -4,6 +4,7 @@ const {
   deleteMe,
   getMyBookings,
   getMyReviews,
+  createUser,
   getAllUsers,
   getUser,
   updateUser,
@@ -12,7 +13,7 @@ const {
   getMyWishlist,
   toggleWishlist,
 } = require('../controllers/userController');
-const { protect, restrictTo } = require('../middleware/auth');
+const { protect, restrictTo, requirePermission, staffElevate } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -28,9 +29,10 @@ router.get('/wishlist', getMyWishlist);
 router.post('/wishlist/:tourId', toggleWishlist);
 
 // Admin only routes
-router.use(restrictTo('admin'));
+router.use(requirePermission('users'));
 
 router.get('/', getAllUsers);
+router.post('/', createUser);
 router.get('/stats', getUserStats);
 router.get('/:id', getUser);
 router.patch('/:id', updateUser);

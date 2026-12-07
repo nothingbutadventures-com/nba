@@ -310,11 +310,16 @@ const getCancellationPreview = catchAsync(async (req, res, next) => {
   const daysDifference = Math.ceil(timeDifference / (1000 * 60 * 60 * 24));
 
   // Calculate total paid including applied Lifetime Deposits but filtering out completed LTD transactions to prevent double counting
+  // Gift card value counts as paid but is never refunded as cash (it comes back as travel credit via the policy below)
   const cashPaid = booking.payment.transactions.reduce(
-    (sum, tx) => (tx.status === 'completed' && tx.gateway !== 'lifetime_deposit' ? sum + tx.amount : sum),
+    (sum, tx) => (tx.status === 'completed' && tx.gateway !== 'lifetime_deposit' && tx.gateway !== 'gift_card' ? sum + tx.amount : sum),
     0
   );
-  const totalPaid = cashPaid + (booking.payment.lifetimeDepositApplied || 0);
+  const giftCardPaid = booking.payment.transactions.reduce(
+    (sum, tx) => (tx.status === 'completed' && tx.gateway === 'gift_card' ? sum + tx.amount : sum),
+    0
+  );
+  const totalPaid = cashPaid + giftCardPaid + (booking.payment.lifetimeDepositApplied || 0);
 
   // Calculate deposit requirements
   let depositPerPerson = 200; // default fallback if tour or price is missing
@@ -390,11 +395,16 @@ const cancelBooking = catchAsync(async (req, res, next) => {
   const daysDifference = Math.ceil(timeDifference / (1000 * 60 * 60 * 24));
 
   // Calculate total paid including applied Lifetime Deposits but filtering out completed LTD transactions to prevent double counting
+  // Gift card value counts as paid but is never refunded as cash (it comes back as travel credit via the policy below)
   const cashPaid = booking.payment.transactions.reduce(
-    (sum, tx) => (tx.status === 'completed' && tx.gateway !== 'lifetime_deposit' ? sum + tx.amount : sum),
+    (sum, tx) => (tx.status === 'completed' && tx.gateway !== 'lifetime_deposit' && tx.gateway !== 'gift_card' ? sum + tx.amount : sum),
     0
   );
-  const totalPaid = cashPaid + (booking.payment.lifetimeDepositApplied || 0);
+  const giftCardPaid = booking.payment.transactions.reduce(
+    (sum, tx) => (tx.status === 'completed' && tx.gateway === 'gift_card' ? sum + tx.amount : sum),
+    0
+  );
+  const totalPaid = cashPaid + giftCardPaid + (booking.payment.lifetimeDepositApplied || 0);
 
   // Calculate deposit requirements
   let depositPerPerson = 200; // default fallback if tour or price is missing
@@ -720,6 +730,15 @@ const capturePayPalPayment = catchAsync(async (req, res, next) => {
   // Send confirmation email
   booking.sendConfirmationEmail();
 
+  // CRM: promote this customer to a won lead
+  try {
+    const bookingUser = await require('../models/User').findById(booking.user);
+    const bookingTour = await require('../models/Tour').findById(booking.tour).select('name');
+    if (bookingUser) require('../services/crm/leadService').recordBookingForUser(bookingUser, booking, bookingTour);
+  } catch (err) {
+    console.error('CRM booking sync failed:', err.message);
+  }
+
   // Mark abandoned checkout as completed
   try {
     const AbandonedCheckout = require('../models/AbandonedCheckout');
@@ -807,6 +826,29 @@ const checkAbandonedCheckouts = async () => {
           startDate: checkout.startDate,
           checkoutUrl,
         });
+
+        // CRM: record the abandoned checkout as a lead + fire recovery automations
+        const crm = require('../services/crm/leadService');
+        const crmResult = await crm.captureLeadSafe(
+          {
+            name: checkout.user.name,
+            email: checkout.user.email,
+            phone: checkout.user.phone,
+            user: checkout.user._id,
+            source: 'abandoned_checkout',
+            destinationInterest: checkout.tour.name,
+            tourInterest: checkout.tour._id,
+            dealValue: checkout.tour.price?.amount,
+            tags: ['abandoned-checkout'],
+          },
+          { activitySubject: `Abandoned checkout: ${checkout.tour.name}` }
+        );
+        if (crmResult?.lead) {
+          require('../services/crm/automationEngine').fireTrigger('abandoned_checkout', crmResult.lead, {
+            tour: checkout.tour.name,
+            checkoutUrl,
+          });
+        }
       }
       checkout.emailSent = true;
       await checkout.save({ validateBeforeSave: false });

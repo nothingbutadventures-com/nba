@@ -52,6 +52,12 @@ const userSchema = new mongoose.Schema(
       ],
       default: "user",
     },
+    // Custom admin-panel role (see models/Role.js). Only assignable by a super admin via /roles/assign.
+    adminRole: {
+      type: mongoose.Schema.ObjectId,
+      ref: "Role",
+      default: null,
+    },
     avatar: {
       type: String,
       default: null,
@@ -137,6 +143,7 @@ const userSchema = new mongoose.Schema(
 
 // Indexes (email already indexed via unique constraint)
 userSchema.index({ role: 1 });
+userSchema.index({ adminRole: 1 });
 userSchema.index({ isActive: 1 });
 userSchema.index({ referredByAffiliate: 1 });
 

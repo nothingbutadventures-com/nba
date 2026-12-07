@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { landingPathFor } from "@/lib/postLogin";
 import { api } from "@/lib/api";
 
 export default function GoogleCallbackPage() {
@@ -51,7 +52,7 @@ export default function GoogleCallbackPage() {
 
         localStorage.setItem("token", data.token);
         
-        const redirectUrl = state ? decodeURIComponent(state) : "/dashboard";
+        const redirectUrl = state ? decodeURIComponent(state) : landingPathFor(data.data?.user);
         router.push(redirectUrl);
       } catch (err: any) {
         setError(err.message || "Something went wrong");
